@@ -1,0 +1,97 @@
+\documentclass[11pt]{article}
+\usepackage[margin=0.88in]{geometry}
+\usepackage{amsmath,amssymb,booktabs,fancyhdr,hyperref}
+\setlength{\headheight}{14pt}
+\pagestyle{fancy}\fancyhf{}\lhead{Elina Lee}\chead{Machine Learning 1: Foundations of AI}\rhead{Homework 4}\cfoot{\thepage}
+\setlength{\parindent}{0pt}\setlength{\parskip}{6pt}
+\newcommand{\E}{\mathbb E}
+\begin{document}
+\begin{center}{\Large Machine Learning 1: Foundations of AI}\\[4pt]
+{\large Homework 4 --- Mathematical Solutions and Empirical Results}\\[5pt]
+Elina Lee \qquad DATA 37711 \qquad Fall 2026\end{center}
+\section*{Problem 1. Associations in causal graphs}
+\textbf{(a) Smoking and observed COVID-19 severity.}
+Consider a sample recruited from people who sought testing. Let $S$ be smoking status, $D$ disease severity and $T$ inclusion in the tested sample. Suppose chronic respiratory symptoms bring some smokers in for testing even when their infection is mild, and severe disease brings people in regardless of smoking status. The graph contains $S\to T\leftarrow D$. Conditioning on $T=1$ opens this collider path. For an extreme illustration, suppose $S$ and $D$ are independent binary indicators and $T=1$ exactly when either is one. Among tested nonsmokers, everyone has severe disease. Among tested smokers, only the population fraction $\Pr(D=1)$ has severe disease. Selection alone can therefore produce the reported negative association. This is a possible sampling mechanism, not an estimate of the effect of smoking.
+
+\textbf{(b) Admissions within and across departments.}
+Let $G$ denote applicant group, $K$ department, and $A$ acceptance. In a graph allowing $G\to K\to A$ and $G\to A$, the aggregate rate is
+\[
+ \Pr(A=1\mid G=g)=\sum_k\Pr(A=1\mid G=g,K=k)\Pr(K=k\mid G=g).
+\]
+Each group averages the departmental rates with its own application weights. For example:
+\begin{center}\begin{tabular}{lrrr}\toprule
+Applicants & Selective dept. & Less selective dept. & Overall\\\midrule
+Women & $18/90=20\%$ & $9/10=90\%$ & $27/100=27\%$\\
+Men & $1/10=10\%$ & $72/90=80\%$ & $73/100=73\%$\\\bottomrule
+\end{tabular}\end{center}
+Women have the higher rate within each department and the lower pooled rate because most women in this example apply to the more selective department. This illustrates Simpson's paradox. The numbers are illustrative. Neither the marginal nor the conditional association alone establishes a causal discrimination claim.
+
+\newpage
+\section*{Problem 2. Effect of job training on earnings}
+\textbf{(a) Target population and overlap.}
+Write $A$ for participation, $Y$ for 1978 earnings, and $X$ for pre-program covariates. Let $Y(a)$ denote potential earnings under participation status $a$. The ATE averages $Y(1)-Y(0)$ over everyone. The ATT averages it over participants. A covariate stratum with few participants may carry substantial population weight for the ATE but little weight for the ATT. Under consistency, conditional exchangeability and control overlap on the treated support, the latter is identifiable from an outcome regression. In particular, a participant must have a plausible untreated comparison at their $X$. The ATT answers how much the program changed earnings for those who enrolled. A policy offering training to everyone could have a different average effect if nonparticipants would respond differently.
+
+\textbf{(b) A regression plug-in estimator.}
+Let $m_a(x)=\E[Y\mid A=a,X=x]$ and $n_1=\sum_i A_i$. Fit one regression to $(X_i,A_i,Y_i)$. For each participant predict twice, changing only the treatment input. Replacing the two regression functions and the treated covariate distribution with their sample analogues gives
+\[
+\widehat\tau_{\mathrm{ATT}}=\frac{1}{n_1}\sum_{i:A_i=1}
+[\widehat m_1(X_i)-\widehat m_0(X_i)].
+\]
+
+\textbf{(c) Estimate and comparison.}
+I used the tutorial's 185 NSW participants and 2,490 PSID controls. The regressors are age, education, Black and Hispanic indicators, marital status, 1974 and 1975 earnings, positive-earnings indicators for those two years, and treatment. Following the tutorial's outcome model, the forest has 500 trees, unrestricted depth and seed 42. The simple plug-in fits the full sample. The tutorial cross-fits nuisance functions and adds a propensity-weighted residual correction.
+\begin{center}\begin{tabular}{lrr}\toprule
+Estimator & ATT (dollars) & 95\% interval (dollars)\\\midrule
+Regression plug-in & 934.05 & $[-561.02,\ 2632.14]$\\
+Tutorial, full-sample AIPTW & 1300.98 & $[-321.71,\ 2923.67]$\\\bottomrule\end{tabular}\end{center}
+The plug-in estimate is \$366.93 lower. The methods differ both in their fitted predictions and in how they use observed residuals. This comparison does not isolate the contribution of either difference.
+
+\textbf{(d) Bootstrap.}
+I drew 200 samples of 2,675 rows with replacement, refit the entire forest on each sample, and averaged the two counterfactual predictions over that sample's treated rows. The interval uses the 2.5th and 97.5th percentiles of the resulting ATT estimates (resampling seed 2026). The tutorial reports its influence-score interval as $1300.98\pm1622.69$. The plug-in interval is shifted down and is slightly narrower. Both intervals include zero; neither estimate rules out no average effect on participants. With 200 draws, each endpoint is determined by roughly five tail observations and has Monte Carlo variability. Observational identification assumptions apply to both analyses.
+
+\newpage
+\section*{Problem 3. Fairness under measurement error}
+\textbf{(a) What do the gaps measure?} Set $S=\sigma(\hat f(X))\in[0,1]$ and let $\Delta h=\E[h\mid Z=1]-\E[h\mid Z=0]$. Assume both comparison groups have positive probability, including within $Y=1$ for EO. The infinite-test-sample limits for a fixed classifier are:
+\begin{itemize}
+\item DP is $\Delta S$. It vanishes exactly when mean scores agree. Score independence $S\perp Z$ suffices. For a randomized prediction drawn from $\mathrm{Bernoulli}(S)$ it equals the positive-prediction-rate difference.
+\item EO is the mean-score gap among all observations with $Y=1$. It vanishes exactly when those conditional means agree. It measures equal opportunity for a randomized prediction. Equalized odds additionally requires the negative-label comparison.
+\item PP is $\Delta|Y-S|$. It vanishes exactly when the groups have equal mean absolute residuals. For binary $Y$, $|Y-S|=Y(1-S)+(1-Y)S$, the conditional probability of a randomized prediction error given $(S,Y)$. Equal residual distributions imply a zero PP gap. This moment is weaker than equality of residual distributions and is distinct from predictive-value parity or calibration $Y\perp Z\mid S$.
+\end{itemize}
+For continuous scores, equality of a mean alone cannot establish equality of the full score distributions. The reported statistics use probabilities; the accuracy column thresholds them at 0.5.
+
+\textbf{(b)--(c) Synthetic sensitive attribute.} I used a fixed income-stratified split (36,177 train, 9,045 test; seed 42) of the 45,222-row modified Adult data. I fit histogram gradient boosting with 250 iterations, learning rate 0.08, and no early stopping. FTU excludes the sensitive column. The second model includes it at training time. For each test record I set the sensitive input to 0 and 1 in turn, average the two raw decision scores with equal weight, then apply the sigmoid as in parts (a)--(c). All four rows use the same held-out people.
+\begin{center}\begin{tabular}{llrrrr}\toprule
+Attribute & Method & Accuracy & DP & EO & PP\\\midrule
+Synthetic $Z$ & FTU & 84.41\% & $-0.1666$ & $-0.1809$ & $-0.2429$\\
+Synthetic $Z$ & Marginal & 83.39\% & $+0.0035$ & $+0.0745$ & $-0.1802$\\
+Sex & FTU & 84.26\% & $-0.0580$ & $-0.0746$ & $-0.0702$\\
+Sex & Marginal & 84.40\% & $-0.0548$ & $-0.0686$ & $-0.0689$\\\bottomrule\end{tabular}\end{center}
+The synthetic-$Z$ FTU and marginalized models clear their respective 83\% and 81\% accuracy targets. Marginalization costs 1.02 percentage points of accuracy. The magnitude of every gap decreases. The mean-score gap nearly disappears, but the positive-label and absolute-error gaps remain.
+
+\newpage
+\textbf{(d) Why the population marginal depends on $P$ only.}
+Figure 1 gives $P\to\widetilde Y\to Y\leftarrow Z\to W$. Assume the distribution is Markov relative to this graph and define all needed conditionals on their support. The joint distribution factorizes as
+\[
+ p(p,z,w,\tilde y,y)=p(p)p(z)p(w\mid z)p(\tilde y\mid p)p(y\mid\tilde y,z).
+\]
+Consequently, for fixed $p,w,z$,
+\[
+ f(p,w,z)=\Pr(Y=1\mid p,w,z)
+ =\sum_t\Pr(Y=1\mid \widetilde Y=t,z)\Pr(\widetilde Y=t\mid p).
+\]
+The $W$ term cancels because $W$ contributes information about $Y$ only through $Z$, which has already been fixed. Averaging over the two $z$ values gives
+\[
+ f^{\mathrm{inv}}(p,w)
+ =\sum_t\Pr(\widetilde Y=t\mid p)
+ \left[\tfrac12\sum_{z=0}^1\Pr(Y=1\mid\widetilde Y=t,z)\right]=h(p).
+\]
+Thus the result depends only on $p$. This proof concerns the probability-valued $f$ specified in (d); the raw-score convention in (c) follows its displayed classifier formula. If a conditional probability is strictly between zero and one, its logit is also a function of $(p,z)$ alone, so the ideal raw-score averaging rule likewise removes $w$. A fitted finite-sample classifier can deviate from the population result.
+
+\textbf{(e) Sex as the sensitive attribute.}
+I removed synthetic $Z$ before either fit, then repeated FTU and marginalization with the supplied binary sex column. The signs in the table consistently mean encoded group 1 minus encoded group 0. Accuracy rose by about 0.14 percentage points; absolute DP, EO and PP fell by about 0.0032, 0.0060 and 0.0012. These changes are much smaller than the corresponding changes for synthetic $Z$. Other observed features can retain information associated with sex. The synthetic causal graph is an assumption for (d), and this experiment does not establish that it describes sex in the Adult data.
+
+\textbf{Probability-scale check.} Using the probability definition in (d) directly, the mean of the two predicted probabilities gives the same threshold accuracy for both attributes. For synthetic $Z$, its DP, EO and PP gaps are $0.0011$, $0.0699$ and $-0.1497$; for sex they are $-0.0548$, $-0.0686$ and $-0.0689$. Thus the main comparison is robust to this scoring convention on this split.
+
+\medskip\textbf{Data and reproducibility.}
+The accompanying archive contains the data, Python entry point, model code, bootstrap draws, numeric outputs, and this report's source. The LaLonde files and reference AIPTW estimate follow Victor Veitch's \href{https://github.com/vveitch/causality-tutorials/blob/main/ATE_Estimation_with_Machine_Learning.ipynb}{ATT estimation tutorial}, using its full-data ATT comparison before the overlap restriction. The course-supplied modified Adult table provides the records for Problem 3. Problem 1 addresses the Wenzl (2020) and Bickel et al. (1975) examples as posed in the handout.
+\end{document}
