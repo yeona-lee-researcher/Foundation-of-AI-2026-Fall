@@ -19,4 +19,4 @@ Run with Python 3.12:
 Submission files:
     HW4_Elina_Lee.pdf       Written answers and empirical results
     HW4_Code_and_Data.zip   hw4/ folder with report, TeX, code, data and results
-    GitHub_Link.txt         Repository link and execution instructions
+    HW4_GitHub_Link.txt         Repository link and execution instructions
